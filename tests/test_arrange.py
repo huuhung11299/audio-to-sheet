@@ -33,3 +33,10 @@ def test_tempo(tmp_path):
 
 def test_bad_level(tmp_path):
     with pytest.raises(ValueError): transcribe('x.mp3', str(tmp_path), level='sai')
+
+
+def test_language_and_alias(tmp_path):
+    (tmp_path / 'core.json').write_text(json.dumps(core()))
+    text = lambda: pymupdf.open(tmp_path / 'source.pdf')[0].get_text()
+    transcribe('x.mp3', str(tmp_path), level='easy', reuse=True, lang='en'); assert 'Easy, Ballad, key of C' in text()
+    transcribe('x.mp3', str(tmp_path), level='de', reuse=True, lang='vi'); assert 'Dễ, Ballad, giọng C' in text()

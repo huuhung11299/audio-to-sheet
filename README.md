@@ -40,21 +40,22 @@ audio-to-sheet demo.wav out --tempo 2 --title "Ode to Joy"
 With your own song, then again at another level without listening twice:
 
 ```bash
-audio-to-sheet song.mp3 out --level de --style pop --title "My song"
-audio-to-sheet song.mp3 out --level kho --reuse
+audio-to-sheet song.mp3 out --level easy --style pop --title "My song"
+audio-to-sheet song.mp3 out --level hard --reuse
 ```
 
 | Option | Values | Meaning |
 |---|---|---|
-| `--level` | `de`, `vua`, `kho`, `goc` | `de` easy, `vua` medium, `kho` hard, `goc` literal (best for solo piano) |
-| `--style` | `ballad`, `pop`, `bossa` | Left-hand pattern (ignored by `goc`) |
+| `--level` | `easy`, `medium`, `hard`, `literal` | Difficulty. `literal` stays close to the recording, best for solo piano |
+| `--style` | `ballad`, `pop`, `bossa` | Left-hand pattern (ignored by `literal`) |
 | `--title` | text | Title printed on the sheet |
 | `--tempo` | `0.5`, `1`, `2` | Fix a beat detected at double or half speed |
+| `--lang` | `en`, `vi` | Language of messages and of the sheet subtitle. Follows your system by default |
 | `--reuse` | | Re-arrange from the previous analysis without listening again |
 
 ```python
 from audio_to_sheet import transcribe
-info = transcribe("song.mp3", "out", level="vua", style="ballad", title="My song")
+info = transcribe("song.mp3", "out", level="medium", style="ballad", title="My song")
 ```
 
 ## Output files
@@ -68,8 +69,6 @@ info = transcribe("song.mp3", "out", level="vua", style="ballad", title="My song
 | `p0.webp`, `p1.webp`… | Page images |
 | `core.json` | Raw analysis: beats, key, chords, melody. Edit it, then re-run with `--reuse` |
 
-Program messages and the sheet subtitle are in Vietnamese for now.
-
 ## How it works
 
 [Demucs](https://github.com/adefossez/demucs) separates the stems, [Beat This!](https://github.com/CPJKU/beat_this) finds the beats, [Dettato](https://github.com/kobimusic/dettato) and [Transkun](https://github.com/Yujia-Yan/Transkun) transcribe notes, [librosa](https://librosa.org) chroma plus Viterbi smoothing gives the chords. A rule-based arranger then writes both hands, and [Verovio](https://www.verovio.org) with [PyMuPDF](https://pymupdf.readthedocs.io) engraves the score.
@@ -79,7 +78,7 @@ Program messages and the sheet subtitle are in Vietnamese for now.
 - Treat the result as a first draft: listen, then correct it.
 - Dense mixes, heavy vocal effects and free tempo cause more mistakes.
 - Only 2, 3 and 4 beat meters and triple subdivision are supported.
-- The left hand is written from the chords, not transcribed (except at level `goc`).
+- The left hand is written from the chords, not transcribed (except at level `literal`).
 - No MusicXML export yet. Open `score.mid` or `score.mei` in MuseScore to edit.
 
 ## Tests

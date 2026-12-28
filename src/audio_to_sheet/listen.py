@@ -3,19 +3,20 @@ Tiến độ in ra stderr từng dòng: "@<phần trăm> <việc đang làm>".""
 import sys, os, shutil, json, subprocess, warnings; warnings.filterwarnings('ignore')
 os.environ.setdefault('HF_HUB_DISABLE_PROGRESS_BARS', '1'); os.environ.setdefault('PYTORCH_ENABLE_MPS_FALLBACK', '1')
 import numpy as np, torch, librosa
+from .lang import L
 DEV = os.environ.get('AUDIO_TO_SHEET_DEVICE') or ('cuda' if torch.cuda.is_available() else 'mps' if torch.backends.mps.is_available() else 'cpu')
 say = lambda p, s: print(f'@{p} {s}', file=sys.stderr, flush=True)
 free = lambda: torch.mps.empty_cache() if DEV == 'mps' else None
 
 
 def load(path):
-    if not shutil.which('ffmpeg'): raise SystemExit('Chưa cài ffmpeg')
-    if not os.path.isfile(path): raise SystemExit(f'Không thấy file: {path}')
+    if not shutil.which('ffmpeg'): raise SystemExit(L('Chưa cài ffmpeg', 'ffmpeg is not installed'))
+    if not os.path.isfile(path): raise SystemExit(L('Không thấy file: ', 'File not found: ') + path)
     r = subprocess.run(['ffmpeg', '-v', 'error', '-i', path, '-vn', '-ac', '2', '-ar', '44100', '-f', 'f32le', '-'], capture_output=True)
     x = np.frombuffer(r.stdout, np.float32).reshape(-1, 2).T
-    if x.shape[1] < 44100 * 8: raise SystemExit('File hỏng hoặc ngắn hơn 8 giây')
-    if x.shape[1] > 44100 * 720: raise SystemExit('Bài dài quá 12 phút')
-    if np.sqrt((x ** 2).mean()) < 1e-4: raise SystemExit('File không có tiếng')
+    if x.shape[1] < 44100 * 8: raise SystemExit(L('File hỏng hoặc ngắn hơn 8 giây', 'The file is damaged or shorter than 8 seconds'))
+    if x.shape[1] > 44100 * 720: raise SystemExit(L('Bài dài quá 12 phút', 'The file is longer than 12 minutes'))
+    if np.sqrt((x ** 2).mean()) < 1e-4: raise SystemExit(L('File không có tiếng', 'The file is silent'))
     return x.copy()
 
 
@@ -92,7 +93,7 @@ def mono(N, vocal=True):
 
 def grid(b, d, x):
     """Xếp phách thành ô nhịp: vị trí phách trong ô bằng quy hoạch động, chỉ lệch khi thật chắc."""
-    if len(b) < 8: raise SystemExit('Không bắt được nhịp của bài này')
+    if len(b) < 8: raise SystemExit(L('Không bắt được nhịp của bài này', 'Could not find a beat in this file'))
     iv = np.median(np.diff(b)); full = [b[0]]
     for t in b[1:]:  # vá phách bị hụt
         k = int(round((t - full[-1]) / iv)); g = full[-1]
@@ -143,20 +144,20 @@ def chords(har, bass, b, pos):
 
 
 def main(path, out):
-    os.makedirs(out, exist_ok=True); say(2, 'Đang mở file'); x = load(path); say(8, 'Đang tách giọng hát và nhạc cụ'); S = stems(x)
+    os.makedirs(out, exist_ok=True); say(2, L('Đang mở file', 'Opening the file')); x = load(path); say(8, L('Đang tách giọng hát và nhạc cụ', 'Separating vocals and instruments')); S = stems(x)
     m = {k: v.mean(0) for k, v in S.items()}; R = {k: rms(v) for k, v in m.items()}; mix = rms(x.mean(0)); loud = np.percentile(mix, 90)
     act = float((R['vocals'] > .12 * loud).mean()); rv = float(np.sqrt((m['vocals'] ** 2).mean()) / np.sqrt((x.mean(0) ** 2).mean())); rd = float(np.sqrt((m['drums'] ** 2).mean()) / np.sqrt((x.mean(0) ** 2).mean()))
-    say(35, 'Đang bắt nhịp'); b, d = beats(x); b, pos, meter = grid(b, d, x)
+    say(35, L('Đang bắt nhịp', 'Finding the beat')); b, d = beats(x); b, pos, meter = grid(b, d, x)
     kind = 'vocal' if act > .15 and rv > .12 else 'band'; pn = []
     if kind == 'band' and rd < .12:
-        say(45, 'Bài này chỉ có đàn, đang dò từng nốt piano'); pn = piano_notes(x); kind = 'piano' if len(pn) > .8 * len(x[0]) / 44100 else 'band'
-    har = m['other'] + (.5 * m['vocals'] if kind == 'vocal' else m['vocals'] + 0) + (.3 * m['bass']); say(60, 'Đang nghe hợp âm'); ch, conf, k = chords(har, m['bass'] + m['other'] * .5, b, pos)
+        say(45, L('Bài này chỉ có đàn, đang dò từng nốt piano', 'Solo piano, transcribing every note')); pn = piano_notes(x); kind = 'piano' if len(pn) > .8 * len(x[0]) / 44100 else 'band'
+    har = m['other'] + (.5 * m['vocals'] if kind == 'vocal' else m['vocals'] + 0) + (.3 * m['bass']); say(60, L('Đang nghe hợp âm', 'Listening for chords')); ch, conf, k = chords(har, m['bass'] + m['other'] * .5, b, pos)
     if kind == 'piano': inst = pn; mel = []
-    else: say(70, 'Đang nghe giai điệu nền'); inst = notes_of(m['other'])
+    else: say(70, L('Đang nghe giai điệu nền', 'Listening for the backing melody')); inst = notes_of(m['other'])
     if kind == 'vocal':
-        say(85, 'Đang nghe giọng hát'); q = np.interp; v = notes_of(m['vocals']); lv = R['vocals']; v = [n for n in v if lv[int(n[0] * 10):int(n[1] * 10) + 1].max(initial=0) > .07 * loud]; mel = mono(split_repeats(v, m['vocals']))
+        say(85, L('Đang nghe giọng hát', 'Listening to the vocals')); q = np.interp; v = notes_of(m['vocals']); lv = R['vocals']; v = [n for n in v if lv[int(n[0] * 10):int(n[1] * 10) + 1].max(initial=0) > .07 * loud]; mel = mono(split_repeats(v, m['vocals']))
     elif kind == 'band': mel = mono([n for n in inst if n[2] >= 55], False)
     r = lambda N: [[round(float(a), 3), round(float(c), 3), int(p), int(v)] for a, c, p, v in N]
     json.dump(dict(v=1, kind=kind, dur=round(x.shape[1] / 44100, 2), beats=[round(float(t), 3) for t in b], pos=[int(p) for p in pos], meter=meter, key=[int(k[1]), k[2], round(k[0], 1)], chords=ch, conf=conf, melody=r(mel), inst=r(inst), info=dict(vocal=round(rv, 3), active=round(act, 2), drums=round(rd, 3))), open(out + '/core.json', 'w'), separators=(',', ':'))
-    say(95, 'Đang chép thành sheet')
+    say(95, L('Đang chép thành sheet', 'Writing the sheet'))
 

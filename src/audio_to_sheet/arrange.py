@@ -2,7 +2,8 @@
 Cấp: de | vua | kho | goc (chép sát bản đàn). Kiểu: ballad | pop | bossa. Đơn vị thời gian: 12 tick = 1 phách."""
 import sys, os, json, re, math
 import numpy as np
-LV = {'de': 'Dễ', 'vua': 'Vừa', 'kho': 'Khó', 'goc': 'Sát bản đàn'}; ST = {'ballad': 'Ballad', 'pop': 'Pop', 'bossa': 'Bossa'}
+from .lang import L
+LV = {'de': ('Dễ', 'Easy'), 'vua': ('Vừa', 'Medium'), 'kho': ('Khó', 'Hard'), 'goc': ('Sát bản đàn', 'Literal')}; ST = {'ballad': 'Ballad', 'pop': 'Pop', 'bossa': 'Bossa'}
 FONTS = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'fonts')
 QUAL = {'': (0, 4, 7), 'm': (0, 3, 7), '7': (0, 4, 7, 10), 'maj7': (0, 4, 7, 11), 'm7': (0, 3, 7, 10), 'sus4': (0, 5, 7), 'dim': (0, 3, 6)}
 
@@ -317,7 +318,7 @@ def engrave(B, comp, key, bpm, meter, out, title, sub, giang=4):
     from PIL import Image
     src, ids = mei(B, comp, key, bpm, meter, giang); open(out + '/score.mei', 'w', encoding='utf-8').write(src); tk = verovio.toolkit()
     tk.setOptions(dict(pageWidth=2100, pageHeight=2970, pageMarginTop=230, pageMarginBottom=90, pageMarginLeft=90, pageMarginRight=90, scale=42, font='Bravura', header='none', footer='none', breaks='auto', adjustPageHeight=False, justifyVertically=False, spacingSystem=9, spacingStaff=9, spacingLinear=.29, spacingNonLinear=.58, mnumInterval=0, harmDist=1.4, svgHtml5=False, unit=9, condense='none', svgAdditionalAttribute=['staff@n']))
-    if not tk.loadData(src): raise SystemExit('Không khắc được sheet')
+    if not tk.loadData(src): raise SystemExit(L('Không khắc được sheet', 'Could not engrave the sheet'))
     tk.renderToMIDIFile(out + '/score.mid')
     W, H = 595.28, 841.89; doc = pymupdf.open(); Ms, Ns = [None] * len(B), []; sysn = 0; pages = []; fnt = FONTS + '/DejaVuSans.ttf'; bold = FONTS + '/DejaVuSans-Bold.ttf'
     num = lambda s: [float(v) for v in re.findall(r'-?\d+\.?\d*(?:e-?\d+)?', s)]; tag = lambda e: e.tag.split('}')[-1]
@@ -395,9 +396,9 @@ def check(B, level):
 
 def main(core, out, level, style, title, tempo=None):
     c = json.load(open(core)); c['fix'] = {**(c.get('fix') or {}), **({'mul': tempo} if tempo else {})}; c['key'] = c['key'] if c['kind'] == 'sheet' else best_key(c); os.makedirs(out, exist_ok=True); g = Grid(c, c.get('fix')); r = literal(c, g) if level == 'goc' else arrange(c, g, level, style); B, comp, key, tr = r; B = trim(B)
-    if len(B) < 2: raise SystemExit('Không nghe ra giai điệu trong file này')
+    if len(B) < 2: raise SystemExit(L('Không nghe ra giai điệu trong file này', 'No melody found in this file'))
     bad = check(B, level); bad and print('luật', len(bad), bad[:4], file=sys.stderr)
-    k, sp = speller(*key); nm = sp(60 + key[0]); K = nm[0].upper() + {-1: '♭', 1: '♯', 0: ''}[nm[1]] + ('m' if key[1] == 'minor' else ''); sub = ('Bản hai tay' if c['kind'] == 'sheet' and level == 'goc' else LV[level]) + ('' if level == 'goc' else ', ' + ST[style]) + f', giọng {K}' + (' (đã đổi giọng cho dễ đánh)' if tr else ''); P, M, N = engrave(B, comp, key, g.bpm, g.m, out, title, sub, c.get('giang', 4))
+    k, sp = speller(*key); nm = sp(60 + key[0]); K = nm[0].upper() + {-1: '♭', 1: '♯', 0: ''}[nm[1]] + ('m' if key[1] == 'minor' else ''); sub = (L('Bản hai tay', 'Two hands') if c['kind'] == 'sheet' and level == 'goc' else L(*LV[level])) + ('' if level == 'goc' else ', ' + ST[style]) + L(', giọng ', ', key of ') + K + (L(' (đã đổi giọng cho dễ đánh)', ' (transposed to an easier key)') if tr else ''); P, M, N = engrave(B, comp, key, g.bpm, g.m, out, title, sub, c.get('giang', 4))
     for m, b in zip(M, B): m['sec'] = [round(g.sec(b['beat'] + i), 3) for i in range(b['len'] // 12 + 1)]
     conf = [c['conf'][i] for i in range(len(c['conf']))]; bpm = round(g.bpm * (1.5 if comp else 1), 1)
     json.dump(dict(pages=P, measures=M, notes=N, order=list(range(len(M))), bpm=bpm, quality=1, jumps=[], staves=2, comp=comp), open(out + '/score.json', 'w'), separators=(',', ':'))

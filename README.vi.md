@@ -53,10 +53,11 @@ audio-to-sheet bai-hat.mp3 out --level kho --reuse
 
 | Tuỳ chọn | Giá trị | Ý nghĩa |
 |---|---|---|
-| `--level` | `de`, `vua`, `kho`, `goc` | Dễ, vừa, khó. `goc` chép sát bản đàn, hợp với bài độc tấu piano |
+| `--level` | `de`, `vua`, `kho`, `goc` | Dễ, vừa, khó. `goc` chép sát bản đàn, hợp với bài độc tấu piano. Viết `easy`, `medium`, `hard`, `literal` cũng được |
 | `--style` | `ballad`, `pop`, `bossa` | Kiểu đệm tay trái (`goc` không dùng) |
 | `--title` | chữ | Tên bài in trên sheet |
 | `--tempo` | `0.5`, `1`, `2` | Sửa khi máy bắt nhịp nhanh hoặc chậm gấp đôi |
+| `--lang` | `vi`, `en` | Ngôn ngữ thông báo và dòng phụ trên sheet. Bỏ trống thì theo máy |
 | `--reuse` | | Dùng lại lần nghe trước, chỉ soạn lại |
 
 Gọi từ Python:
