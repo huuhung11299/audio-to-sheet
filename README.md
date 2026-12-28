@@ -1,24 +1,24 @@
 # audio-to-sheet
 
-**Biến file nhạc thành sheet piano hai tay.** Đưa vào một file MP3, nhận về sheet PDF để in và file MIDI để nghe hoặc sửa tiếp.
+**Turn an audio file into two-hand piano sheet music.** Give it an MP3, get a printable PDF and a MIDI file.
 
-[English](README.en.md)
+**English** · [Tiếng Việt](README.vi.md)
 
-![Sheet Ode to Joy do máy nghe và soạn](docs/demo.png)
+![Ode to Joy, transcribed and arranged automatically](docs/demo.png)
 
-*Ví dụ thật, chưa sửa tay: máy nghe đoạn "Ode to Joy" tạo từ `examples/make_demo.py`. Giai điệu gần đúng hết, có vài nốt Sol thấp là bắt nhầm từ bè đệm.*
+*Unedited output for the clip made by `examples/make_demo.py`. The melody is mostly right; a few low Gs were picked up from the accompaniment.*
 
-## Làm được gì
+## Features
 
-- Nhận mọi định dạng ffmpeg đọc được (mp3, wav, m4a, flac…), dài từ 8 giây đến 12 phút.
-- Tự nhận ra bài có người hát, bài nhạc nền hay bài độc tấu piano, rồi chọn cách nghe phù hợp.
-- Tìm nhịp, giọng, hợp âm và giai điệu.
-- Soạn thành bản hai tay với 4 cấp độ và 3 kiểu đệm.
-- Chạy hoàn toàn trên máy của bạn, không gửi nhạc đi đâu. Mạng chỉ cần ở lần đầu để tải mô hình.
+- Reads anything ffmpeg can decode, from 8 seconds to 12 minutes long.
+- Detects vocal songs, instrumentals and solo piano, and handles each differently.
+- Finds beats, key, chords and melody.
+- Arranges for two hands: 4 difficulty levels, 3 accompaniment styles.
+- Runs locally. A network connection is only needed once, to download the models.
 
-## Cài đặt
+## Install
 
-Cần Python 3.12 trở lên và [ffmpeg](https://ffmpeg.org/download.html).
+Requires Python 3.12+ and [ffmpeg](https://ffmpeg.org/download.html).
 
 ```bash
 git clone https://github.com/huuhung11299/audio-to-sheet.git
@@ -28,87 +28,69 @@ source .venv/bin/activate        # Windows: .venv\Scripts\activate
 pip install .
 ```
 
-Lần chạy đầu sẽ tự tải các mô hình AI, vài trăm MB. Có GPU NVIDIA hoặc máy Mac chip Apple thì tự dùng, không có thì chạy bằng CPU và chậm hơn.
+The first run downloads a few hundred MB of models. CUDA and Apple Silicon GPUs are used when available. Tested on macOS (Apple Silicon) only; please open an issue if Linux or Windows gives you trouble.
 
-Đã chạy thử trên macOS (chip Apple). Linux và Windows chưa thử, nếu gặp lỗi hãy mở Issue.
-
-## Dùng thử
+## Use
 
 ```bash
 python examples/make_demo.py demo.wav
 audio-to-sheet demo.wav out --tempo 2 --title "Ode to Joy"
 ```
 
-Với bài của bạn:
+With your own song, then again at another level without listening twice:
 
 ```bash
-audio-to-sheet bai-hat.mp3 out --level de --style pop --title "Tên bài"
+audio-to-sheet song.mp3 out --level de --style pop --title "My song"
+audio-to-sheet song.mp3 out --level kho --reuse
 ```
 
-Đổi cấp độ mà không phải nghe lại từ đầu:
-
-```bash
-audio-to-sheet bai-hat.mp3 out --level kho --reuse
-```
-
-| Tuỳ chọn | Giá trị | Ý nghĩa |
+| Option | Values | Meaning |
 |---|---|---|
-| `--level` | `de`, `vua`, `kho`, `goc` | Dễ, vừa, khó. `goc` chép sát bản đàn, hợp với bài độc tấu piano |
-| `--style` | `ballad`, `pop`, `bossa` | Kiểu đệm tay trái (`goc` không dùng) |
-| `--title` | chữ | Tên bài in trên sheet |
-| `--tempo` | `0.5`, `1`, `2` | Sửa khi máy bắt nhịp nhanh hoặc chậm gấp đôi |
-| `--reuse` | | Dùng lại lần nghe trước, chỉ soạn lại |
-
-Gọi từ Python:
+| `--level` | `de`, `vua`, `kho`, `goc` | `de` easy, `vua` medium, `kho` hard, `goc` literal (best for solo piano) |
+| `--style` | `ballad`, `pop`, `bossa` | Left-hand pattern (ignored by `goc`) |
+| `--title` | text | Title printed on the sheet |
+| `--tempo` | `0.5`, `1`, `2` | Fix a beat detected at double or half speed |
+| `--reuse` | | Re-arrange from the previous analysis without listening again |
 
 ```python
 from audio_to_sheet import transcribe
-
-info = transcribe("bai-hat.mp3", "out", level="vua", style="ballad", title="Tên bài")
-print(info["key"], info["bpm"], info["pages"])
+info = transcribe("song.mp3", "out", level="vua", style="ballad", title="My song")
 ```
 
-## Kết quả trong thư mục `out`
+## Output files
 
-| File | Nội dung |
+| File | Content |
 |---|---|
-| `source.pdf` | Sheet để in |
+| `source.pdf` | Printable sheet |
 | `score.mid` | MIDI |
-| `score.mei` | Bản nhạc dạng [MEI](https://music-encoding.org) |
-| `score.json` | Từng nốt kèm vị trí trên trang và thời điểm trong bản thu, để làm app chạy theo nhạc |
-| `p0.webp`, `p1.webp`… | Ảnh từng trang |
-| `core.json` | Kết quả nghe: nhịp, giọng, hợp âm, giai điệu. Sửa file này rồi chạy `--reuse` để soạn lại |
+| `score.mei` | [MEI](https://music-encoding.org) score |
+| `score.json` | Every note with its page position and time in the recording, for play-along apps |
+| `p0.webp`, `p1.webp`… | Page images |
+| `core.json` | Raw analysis: beats, key, chords, melody. Edit it, then re-run with `--reuse` |
 
-## Cách hoạt động
+Program messages and the sheet subtitle are in Vietnamese for now.
 
-1. **Tách tiếng**: [Demucs](https://github.com/adefossez/demucs) tách giọng hát, bass, trống và nhạc cụ.
-2. **Bắt nhịp**: [Beat This!](https://github.com/CPJKU/beat_this) tìm phách và đầu ô nhịp.
-3. **Nghe nốt**: [Dettato](https://github.com/kobimusic/dettato) cho giọng hát và nhạc cụ, [Transkun](https://github.com/Yujia-Yan/Transkun) cho piano độc tấu.
-4. **Tìm hợp âm và giọng**: phân tích chroma bằng [librosa](https://librosa.org), làm mượt bằng Viterbi.
-5. **Soạn hai tay**: khớp nốt vào lưới nhịp, đặt giai điệu ở tay phải, viết phần đệm tay trái theo hợp âm, tránh hai tay giẫm nhau.
-6. **Khắc nhạc**: [Verovio](https://www.verovio.org) và [PyMuPDF](https://pymupdf.readthedocs.io).
+## How it works
 
-Phần nghe ở `listen.py`, phần soạn và khắc ở `arrange.py`.
+[Demucs](https://github.com/adefossez/demucs) separates the stems, [Beat This!](https://github.com/CPJKU/beat_this) finds the beats, [Dettato](https://github.com/kobimusic/dettato) and [Transkun](https://github.com/Yujia-Yan/Transkun) transcribe notes, [librosa](https://librosa.org) chroma plus Viterbi smoothing gives the chords. A rule-based arranger then writes both hands, and [Verovio](https://www.verovio.org) with [PyMuPDF](https://pymupdf.readthedocs.io) engraves the score.
 
-## Giới hạn
+## Limitations
 
-- Đây là bản nháp tốt để bắt đầu, không thay được người chép nhạc. Hãy nghe lại và sửa.
-- Bài nhiều bè, giọng hát nhiều hiệu ứng hoặc nhịp tự do sẽ sai nhiều hơn.
-- Chỉ hỗ trợ nhịp 2, 3, 4 phách và nhịp chia ba.
-- Phần đệm tay trái được viết theo hợp âm, không phải chép lại từ bản thu (trừ cấp `goc`).
-- Chưa xuất MusicXML. Có thể mở `score.mid` hoặc `score.mei` trong MuseScore để sửa.
+- Treat the result as a first draft: listen, then correct it.
+- Dense mixes, heavy vocal effects and free tempo cause more mistakes.
+- Only 2, 3 and 4 beat meters and triple subdivision are supported.
+- The left hand is written from the chords, not transcribed (except at level `goc`).
+- No MusicXML export yet. Open `score.mid` or `score.mei` in MuseScore to edit.
 
-## Kiểm thử
+## Tests
 
 ```bash
 pip install -e ".[test]"
 pytest
 ```
 
-## Bản quyền
+## License
 
-Mã nguồn theo giấy phép [AGPL-3.0](LICENSE), vì thư viện dùng PyMuPDF bản AGPL. Bạn được dùng, sửa và chia sẻ. Nếu phát hành bản đã sửa hoặc cho người khác dùng nó qua mạng thì phải công khai mã nguồn. Font DejaVu có [giấy phép riêng](src/audio_to_sheet/fonts/LICENSE_DEJAVU).
+[AGPL-3.0](LICENSE), because it relies on the AGPL edition of PyMuPDF. You may use, modify and share it; if you distribute a modified version or offer it over a network, you must publish its source. The DejaVu fonts have [their own license](src/audio_to_sheet/fonts/LICENSE_DEJAVU). Models are downloaded from their original publishers under their own terms.
 
-Các mô hình AI được tải từ nơi phát hành gốc và theo giấy phép của từng dự án.
-
-Sheet làm từ bài hát còn bản quyền vẫn thuộc quyền của tác giả bài đó. Hãy xin phép trước khi phát hành hoặc bán.
+Sheet music made from a copyrighted song is still covered by that song's copyright. Get permission before publishing or selling it.
